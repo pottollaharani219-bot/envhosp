@@ -1,0 +1,265 @@
+# AI-Powered Smart Hospital Resource Allocation (OpenEnv)
+
+This is a complete full-stack + OpenEnv project with:
+- Frontend (React)
+- Backend (FastAPI)
+- Core OpenEnv environment
+- Deployment (Docker + Hugging Face + GitHub Pages)
+
+----------------------------------
+
+## 📁 Project Structure
+
+```
+ai-hospital-openenv/
+│
+├── frontend/          # React UI
+├── backend/           # FastAPI server
+├── core/              # OpenEnv environment
+├── docker/            # Docker setup
+├── openenv.yaml
+├── README.md
+└── baseline.py
+```
+
+----------------------------------
+
+## 🧠 CORE: OpenEnv Environment
+
+### core/environment.py
+```python
+from typing import Dict, Any
+import random
+
+class HospitalEnv:
+    def __init__(self):
+        self.reset()
+
+    def reset(self) -> Dict[str, Any]:
+        self.patients = random.randint(5, 20)
+        self.beds = random.randint(5, 15)
+        self.doctors = random.randint(2, 10)
+        self.time = 0
+        return self.state()
+
+    def state(self) -> Dict[str, Any]:
+        return {
+            "patients": self.patients,
+            "beds": self.beds,
+            "doctors": self.doctors,
+            "time": self.time
+        }
+
+    def step(self, action: Dict[str, int]):
+        allocate_beds = action.get("beds", 0)
+        allocate_doctors = action.get("doctors", 0)
+
+        served = min(self.patients, allocate_beds, allocate_doctors)
+        self.patients -= served
+
+        reward = served / 20.0
+        self.time += 1
+
+        done = self.time >= 10 or self.patients == 0
+
+        return self.state(), reward, done, {}
+```
+
+----------------------------------
+
+## 📊 TASKS + GRADERS
+
+### core/tasks.py
+```python
+
+def easy(env):
+    return 1.0 if env.patients == 0 else 0.5
+
+
+def medium(env):
+    return max(0, 1 - env.patients / 20)
+
+
+def hard(env):
+    return max(0, 1 - env.patients / 10)
+```
+
+----------------------------------
+
+## ⚙️ OPENENV CONFIG
+
+### openenv.yaml
+```yaml
+name: hospital-resource-allocation
+version: 1.0
+
+environment:
+  entry: core.environment:HospitalEnv
+
+action_space:
+  beds: int
+  doctors: int
+
+observation_space:
+  patients: int
+  beds: int
+  doctors: int
+  time: int
+
+tasks:
+  - name: easy
+    grader: core.tasks:easy
+  - name: medium
+    grader: core.tasks:medium
+  - name: hard
+    grader: core.tasks:hard
+```
+
+----------------------------------
+
+## 🤖 BASELINE AGENT
+
+### baseline.py
+```python
+from core.environment import HospitalEnv
+
+
+def run():
+    env = HospitalEnv()
+    state = env.reset()
+    total_reward = 0
+
+    done = False
+    while not done:
+        action = {
+            "beds": state["beds"],
+            "doctors": state["doctors"]
+        }
+        state, reward, done, _ = env.step(action)
+        total_reward += reward
+
+    print("Score:", total_reward)
+
+
+if __name__ == "__main__":
+    run()
+```
+
+----------------------------------
+
+## 🔧 BACKEND (FastAPI)
+
+### backend/main.py
+```python
+from fastapi import FastAPI
+from core.environment import HospitalEnv
+
+app = FastAPI()
+env = HospitalEnv()
+
+@app.get("/reset")
+def reset():
+    return env.reset()
+
+@app.post("/step")
+def step(action: dict):
+    state, reward, done, _ = env.step(action)
+    return {"state": state, "reward": reward, "done": done}
+```
+
+----------------------------------
+
+## 🎨 FRONTEND (React)
+
+### frontend/App.jsx
+```jsx
+import { useState } from "react";
+
+export default function App() {
+  const [state, setState] = useState(null);
+
+  const reset = async () => {
+    const res = await fetch("http://localhost:8000/reset");
+    setState(await res.json());
+  };
+
+  const step = async () => {
+    const res = await fetch("http://localhost:8000/step", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ beds: 5, doctors: 3 })
+    });
+    const data = await res.json();
+    setState(data.state);
+  };
+
+  return (
+    <div>
+      <h1>🏥 Smart Hospital</h1>
+      <button onClick={reset}>Reset</button>
+      <button onClick={step}>Step</button>
+      <pre>{JSON.stringify(state, null, 2)}</pre>
+    </div>
+  );
+}
+```
+
+----------------------------------
+
+## 🐳 DOCKERFILE
+
+```dockerfile
+FROM python:3.10
+WORKDIR /app
+COPY . .
+RUN pip install fastapi uvicorn
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "7860"]
+```
+
+----------------------------------
+
+## 📘 README.md
+
+```md
+# AI Smart Hospital OpenEnv
+
+## Description
+Simulates hospital resource allocation using OpenEnv.
+
+## Run locally
+```
+pip install fastapi uvicorn
+python baseline.py
+uvicorn backend.main:app --reload
+```
+
+## Deploy
+- GitHub Pages → frontend
+- Hugging Face Spaces → backend (Docker)
+```
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Website</title>
+</head>
+<body>
+  <h1>Welcome to My Website 🚀</h1>
+  <p>This site is hosted using GitHub Pages.</p>
+</body>
+</html>
+----------------------------------
+
+## 🚀 DEPLOYMENT
+
+### GitHub
+1. Push repo
+2. Enable Pages (frontend build)
+
+### Hugging Face
+1. Create Space (Docker)
+2. Upload repo
+3. App runs on port 7860
+
+----------------------------------
+
+🎯 DONE: Full OpenEnv + Website + Deployment ready
